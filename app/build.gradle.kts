@@ -17,7 +17,24 @@ android {
         versionName = "1.0"
     }
 
+    // Kunci tetap untuk APK yang dibagikan (diisi GitHub Actions dari Secrets).
+    // Tanpa variabel ini, build lokal tetap memakai kunci debug bawaan Android Studio.
+    val keystorePath = System.getenv("CATATUANG_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("tetap") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("CATATUANG_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CATATUANG_KEY_ALIAS")
+                keyPassword = System.getenv("CATATUANG_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("tetap")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

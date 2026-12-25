@@ -21,7 +21,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit test parser struk
         run: ./gradlew testDebugUnitTest
+      # Kunci tanda tangan tetap dari GitHub Secrets, agar setiap APK baru bisa
+      # dipasang di atas versi lama tanpa menghapus data.
+      - name: Siapkan kunci tanda tangan
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CATATUANG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Secret CATATUANG_KEYSTORE_BASE64 belum diisi; APK memakai kunci debug acak dan tidak diunggah ke Release."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/catatuang.jks"
+          echo "CATATUANG_KEYSTORE_PATH=$RUNNER_TEMP/catatuang.jks" >> "$GITHUB_ENV"
+          echo "SIGNED_WITH_FIXED_KEY=true" >> "$GITHUB_ENV"
       - name: Build APK
+        env:
+          CATATUANG_KEYSTORE_PASSWORD: ${{ secrets.CATATUANG_KEYSTORE_PASSWORD }}
+          CATATUANG_KEY_ALIAS: ${{ secrets.CATATUANG_KEY_ALIAS }}
+          CATATUANG_KEY_PASSWORD: ${{ secrets.CATATUANG_KEY_PASSWORD }}
         run: ./gradlew assembleDebug
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk CatatUang.apk
@@ -32,7 +49,7 @@ jobs:
       # Taruh APK di Release terbaru agar bisa diunduh langsung lewat
       # https://github.com/<owner>/<repo>/releases/latest/download/CatatUang.apk
       - name: Upload APK ke Release terbaru
-        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+        if: env.SIGNED_WITH_FIXED_KEY == 'true' && (github.event_name == 'release' || github.ref == 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
