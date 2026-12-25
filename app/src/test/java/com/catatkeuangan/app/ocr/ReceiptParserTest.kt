@@ -65,6 +65,41 @@ class ReceiptParserTest {
         assertNotNull(r.dateText)
     }
 
+    /** Dari foto struk asli: alamat toko sempat terbaca sebagai barang. */
+    @Test
+    fun indomaretAddressNotItems() {
+        val text = """
+            INDOMARET
+            PT. INDOMARCO PRISMATAMA
+            TJILIK RIWUT KM 0 SUKAMARA  8.115.002.998
+            KEC SUKAMARA KAB SUKAMARA,  74.172
+            NPWP 01.337.994.6-092.000
+            21.12.26-07:45  1.2.33  3RT2/021/KSR02
+            P/C ICED PALM S LATT  1  25.000  25.000
+            HARGA JUAL :  25.000
+            TOTAL  25.000
+            NON TUNAI  25.000
+        """.trimIndent()
+        val r = ReceiptParser.parse(text)
+        assertEquals("Indomaret", r.merchant)
+        assertEquals(listOf(ParsedItem("P/C ICED PALM S LATT", 1, 25000, 25000)), r.items)
+        assertEquals(25000, r.total)
+    }
+
+    /** Tanpa baris tanggal pun, barang yang lebih mahal dari total struk dibuang. */
+    @Test
+    fun itemsAboveReceiptTotalDropped() {
+        val text = """
+            INDOMARET
+            JALAN RAYA SUKAMARA KM 3  8.115.002.998
+            KEC SUKAMARA KAB SUKAMARA  74.172
+            AQUA 600ML  1  3.500  3.500
+            TOTAL  3.500
+        """.trimIndent()
+        val r = ReceiptParser.parse(text)
+        assertEquals(listOf(ParsedItem("AQUA 600ML", 1, 3500, 3500)), r.items)
+    }
+
     @Test
     fun withoutTotalFallsBackToSum() {
         val r = ReceiptParser.parse(listOf("WARUNG BU SITI", "NASI GORENG  1  15.000  15.000", "ES TEH  2  4.000"))

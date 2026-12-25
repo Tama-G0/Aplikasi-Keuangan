@@ -45,7 +45,8 @@ object ReceiptParser {
 
     /** Baris kepala/informasi toko yang bukan barang. */
     private val HEADER_KEYWORDS = listOf(
-        "JL.", "JL ", "JLN", "JALAN", "TELP", "TLP", "NPWP", "KASIR", "PT.",
+        "JL.", "JL ", "JLN", "JALAN", "KEC", "KAB", "KEL", "KELURAHAN", "KECAMATAN", "KABUPATEN",
+        "DESA", "PROV", "KM", "BLOK", "RUKO", "GG.", "GANG", "KODE POS", "KSR", "TELP", "TLP", "NPWP", "KASIR", "PT.",
         "PT ", "TBK", "RT.", "RW.", "KEC.", "KAB.", "KOTA ", "NO.", "STRUK",
         "TGL", "TANGGAL", "JAM", "MEMBER", "KARTU", "POIN", "BON",
         "LAYANAN", "KONSUMEN", "SMS", "WA ", "WHATSAPP", "KRITIK", "SARAN",
@@ -69,8 +70,10 @@ object ReceiptParser {
         val items = mutableListOf<ParsedItem>()
         var total: Long? = null
         var inFooter = false
+        val start = itemsStartIndex(merged)
 
-        for (line in merged) {
+        for ((index, line) in merged.withIndex()) {
+            if (index < start) continue
             val upper = line.uppercase()
 
             if (isTotalLine(upper)) {
@@ -100,8 +103,35 @@ object ReceiptParser {
             parseItem(line)?.let { items.add(it) }
         }
 
-        val finalTotal = total ?: items.sumOf { it.total }
-        return ParsedReceipt(merchant, items, finalTotal, date)
+        // Baris yang nilainya melebihi total struk pasti bukan barang (mis. NPWP / kode pos / telepon).
+        val sane = items.filter { it.total <= MAX_ITEM_PRICE && (total == null || it.total <= total) }
+        val finalTotal = total ?: sane.sumOf { it.total }
+        return ParsedReceipt(merchant, sane, finalTotal, date)
+    }
+
+    private const val MAX_ITEM_PRICE = 50_000_000L
+
+    /**
+     * Struk minimarket diawali kepala toko (nama, alamat, NPWP) lalu baris tanggal/kasir,
+     * baru setelah itu daftar barang. Cari penanda terakhir sebelum baris TOTAL yang
+     * masih diikuti barang, dan mulai membaca barang setelahnya.
+     */
+    private fun itemsStartIndex(lines: List<String>): Int {
+        val totalIdx = lines.indexOfFirst { isTotalLine(it.uppercase()) }.let { if (it < 0) lines.size else it }
+        var start = 0
+        for (i in 0 until totalIdx) {
+            val l = lines[i]
+            val u = l.uppercase()
+            val marker = DATE_REGEX.containsMatchIn(l) || (isSeparator(l) && l.length >= 5) ||
+                Regex("(^|[^A-Z])(KASIR|KSR|NPWP|BON|STRUK|TGL)([^A-Z]|$)").containsMatchIn(u)
+            if (!marker) continue
+            val hasItemAfter = (i + 1 until totalIdx).any { j ->
+                val lu = lines[j].uppercase()
+                !isHeaderLine(lu) && !isFooterLine(lu) && parseItem(lines[j]) != null
+            }
+            if (hasItemAfter) start = i + 1
+        }
+        return start
     }
 
     fun parse(text: String): ParsedReceipt = parse(text.lines())

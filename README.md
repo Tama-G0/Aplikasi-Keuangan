@@ -1,3 +1,5 @@
+<img src="docs/tampilan/0-logo.png" width="96" align="right" alt="Logo Catat Uang">
+
 # Catat Uang
 
 Aplikasi Android untuk mencatat pemasukan dan pengeluaran, dengan fitur **scan struk**:
@@ -5,13 +7,21 @@ foto struk Indomaret/Alfamart (atau toko lain), lalu daftar barang, harga, dan t
 tercatat otomatis.
 
 ## Tampilan
-| Beranda | Tambah pengeluaran | Scan struk | Hasil scan |
-|---|---|---|---|
-| ![Beranda](docs/tampilan/1-beranda.png) | ![Tambah pengeluaran](docs/tampilan/2-tambah-pengeluaran.png) | ![Scan struk](docs/tampilan/3-scan-struk.png) | ![Hasil scan](docs/tampilan/4-hasil-scan.png) |
+| Beranda | Mode gelap | Tambah pengeluaran |
+|---|---|---|
+| ![Beranda](docs/tampilan/1-beranda.png) | ![Mode gelap](docs/tampilan/1b-beranda-gelap.png) | ![Tambah pengeluaran](docs/tampilan/2-tambah-pengeluaran.png) |
+
+| Transfer antar dompet | Hasil scan struk | Dompet |
+|---|---|---|
+| ![Transfer](docs/tampilan/3-transfer.png) | ![Hasil scan](docs/tampilan/4-hasil-scan.png) | ![Dompet](docs/tampilan/5-dompet.png) |
 
 ## Fitur
 - Catat **pemasukan** (Gaji, Bonus, Usaha, ...) dan **pengeluaran** (Makanan, Belanja Harian, ...)
-- Ringkasan saldo, pemasukan dan pengeluaran bulan ini
+- **Beberapa dompet**: Tunai, Bank (Mandiri, BRI, BCA, BNI, BSI, ...), E-wallet (GoPay, OVO, DANA, ShopeePay, ...)
+  dengan warna dan saldo awal masing-masing. Setiap transaksi memilih dompet yang dipakai
+- **Transfer antar dompet**, misalnya tarik tunai dari BRI atau isi saldo GoPay dari Mandiri
+- Ringkasan saldo semua dompet, pemasukan dan pengeluaran bulan ini, grafik per kategori
+- Tema **Terang / Gelap / Ikuti sistem** (tombol di pojok kanan atas Beranda)
 - **Scan struk** dari kamera atau galeri:
   - OCR berjalan di HP (Google ML Kit), **offline**, gratis, foto tidak dikirim ke mana pun
   - Membaca nama toko, tanggal, tiap barang (qty, harga, subtotal), diskon, dan total

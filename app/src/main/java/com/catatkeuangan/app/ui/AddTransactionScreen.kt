@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -32,72 +33,135 @@ import com.catatkeuangan.app.data.TxType
 import java.text.NumberFormat
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** Header bergradasi dengan input nominal besar, dipakai di Tambah Transaksi dan Transfer. */
 @Composable
-fun AddTransactionScreen(
-    type: TxType,
-    onSave: (TxType, Long, String, String, Long) -> Unit,
-    onBack: () -> Unit,
-) {
+fun AmountHeader(title: String, gradient: Brush, amountText: String, onAmount: (String) -> Unit, onBack: () -> Unit) {
+    val amount = parseRupiah(amountText)
+    val pretty = amount?.let { NumberFormat.getNumberInstance(Locale("in", "ID")).format(it) } ?: "0"
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .background(gradient)
+            .statusBarsPadding()
+            .padding(bottom = 28.dp),
+    ) {
+        Column {
+            Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Color.White) }
+                Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge)
+            }
+            Text(
+                "Jumlah", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp), textAlign = TextAlign.Center,
+            )
+            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                BasicTextField(
+                    value = amountText,
+                    onValueChange = { onAmount(it.filter(Char::isDigit).take(12)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    cursorBrush = SolidColor(Color.White),
+                    textStyle = MaterialTheme.typography.headlineLarge.copy(color = Color.Transparent, fontSize = 1.sp),
+                    decorationBox = { inner ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Rp ", color = Color.White.copy(alpha = 0.8f), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(pretty, color = if (amount == null) Color.White.copy(alpha = 0.5f) else Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            Box(Modifier.width(1.dp)) { inner() }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Kotak catatan + tanggal. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoteAndDate(note: String, onNote: (String) -> Unit, date: Long, onDate: (Long) -> Unit, accent: Color) {
+    var showDate by rememberSaveable { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column {
+            TextField(
+                value = note, onValueChange = onNote,
+                placeholder = { Text("Tulis catatan (opsional)") },
+                leadingIcon = { Icon(Icons.Filled.EditNote, null, tint = accent) },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().clickable { showDate = true }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.CalendarMonth, null, tint = accent)
+                Spacer(Modifier.width(12.dp))
+                Text(tanggal(date), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text("Ubah", color = accent, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+    if (showDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = date)
+        DatePickerDialog(
+            onDismissRequest = { showDate = false },
+            confirmButton = {
+                TextButton(onClick = { state.selectedDateMillis?.let(onDate); showDate = false }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Batal") } },
+        ) { DatePicker(state) }
+    }
+}
+
+@Composable
+fun BigButton(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp).height(56.dp),
+    ) {
+        Icon(Icons.Filled.Check, null); Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddTransactionScreen(vm: FinanceViewModel, type: TxType, onDone: () -> Unit) {
     val income = type == TxType.PEMASUKAN
+    val x = AppColors.extra
     val cats = if (income) Categories.pemasukan else Categories.pengeluaran
-    val accent = if (income) Hijau else Merah
+    val accent = if (income) x.income else x.expense
+    val wallets by vm.wallets.collectAsState()
+    val txs by vm.transactions.collectAsState()
+    val balances = walletBalances(wallets, txs)
     var amountText by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(cats.first()) }
     var note by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
-    var showDate by rememberSaveable { mutableStateOf(false) }
+    var walletId by rememberSaveable { mutableLongStateOf(vm.lastWalletId) }
+    if (wallets.isNotEmpty() && wallets.none { it.id == walletId }) walletId = wallets.first().id
     val amount = parseRupiah(amountText)
-    val pretty = amount?.let { NumberFormat.getNumberInstance(Locale("in", "ID")).format(it) } ?: "0"
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Header bergradasi + input nominal besar
-        Box(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                .background(if (income) GradasiUtama else GradasiMerah)
-                .statusBarsPadding()
-                .padding(bottom = 28.dp),
-        ) {
-            Column {
-                Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Color.White) }
-                    Text(
-                        if (income) "Tambah Pemasukan" else "Tambah Pengeluaran",
-                        color = Color.White, style = MaterialTheme.typography.titleLarge,
-                    )
-                }
-                Text(
-                    "Jumlah", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp), textAlign = TextAlign.Center,
-                )
-                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                    BasicTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it.filter(Char::isDigit).take(12) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        cursorBrush = SolidColor(Color.White),
-                        textStyle = MaterialTheme.typography.headlineLarge.copy(color = Color.Transparent, fontSize = 1.sp),
-                        decorationBox = { inner ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Rp ", color = Color.White.copy(alpha = 0.8f), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                                Text(pretty, color = if (amount == null) Color.White.copy(alpha = 0.5f) else Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
-                                Box(Modifier.width(1.dp)) { inner() }
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
+        AmountHeader(
+            if (income) "Tambah Pemasukan" else "Tambah Pengeluaran",
+            if (income) x.gradientMain else x.gradientExpense,
+            amountText, { amountText = it }, onDone,
+        )
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Kategori", style = MaterialTheme.typography.titleMedium)
+            Text(if (income) "Masuk ke dompet" else "Bayar pakai", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))
+            WalletPicker(wallets, walletId, balances, { walletId = it }, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp))
+            Text("Kategori", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))
             FlowRow(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 maxItemsInEachRow = 4,
@@ -108,7 +172,7 @@ fun AddTransactionScreen(
                     Column(
                         Modifier.weight(1f)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(if (sel) s.color.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest)
+                            .background(if (sel) s.color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLowest)
                             .border(2.dp, if (sel) s.color else Color.Transparent, RoundedCornerShape(18.dp))
                             .clickable { category = c }
                             .padding(vertical = 12.dp, horizontal = 4.dp),
@@ -122,56 +186,12 @@ fun AddTransactionScreen(
                         )
                     }
                 }
-                // isi sisa kolom agar ukuran kotak seragam
                 repeat((4 - cats.size % 4) % 4) { Spacer(Modifier.weight(1f)) }
             }
-
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                Column {
-                    TextField(
-                        value = note, onValueChange = { note = it },
-                        placeholder = { Text("Tulis catatan (opsional)") },
-                        leadingIcon = { Icon(Icons.Filled.EditNote, null, tint = accent) },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showDate = true }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.CalendarMonth, null, tint = accent)
-                        Spacer(Modifier.width(12.dp))
-                        Text(tanggal(date), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text("Ubah", color = accent, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
+            Box(Modifier.padding(horizontal = 20.dp)) { NoteAndDate(note, { note = it }, date, { date = it }, accent) }
         }
-
-        Button(
-            onClick = { onSave(type, amount ?: 0, category, note.trim(), date) },
-            enabled = amount != null && amount > 0,
-            colors = ButtonDefaults.buttonColors(containerColor = accent),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp).height(56.dp),
-        ) {
-            Icon(Icons.Filled.Check, null); Spacer(Modifier.width(8.dp))
-            Text("Simpan", style = MaterialTheme.typography.titleMedium)
+        BigButton("Simpan", accent, amount != null && amount > 0 && wallets.isNotEmpty()) {
+            vm.addManual(type, amount ?: 0, category, note.trim(), date, walletId); onDone()
         }
-    }
-
-    if (showDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = date)
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = { state.selectedDateMillis?.let { date = it }; showDate = false }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Batal") } },
-        ) { DatePicker(state) }
     }
 }

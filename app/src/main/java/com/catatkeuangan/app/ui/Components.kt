@@ -21,6 +21,21 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import com.catatkeuangan.app.data.Wallet
+import com.catatkeuangan.app.data.WalletKind
 
 data class CatStyle(val icon: ImageVector, val color: Color)
 
@@ -37,6 +52,7 @@ fun catStyle(category: String): CatStyle = when (category) {
     "Bonus" -> CatStyle(Icons.Filled.Stars, Color(0xFF00A88E))
     "Usaha" -> CatStyle(Icons.Filled.Storefront, Color(0xFF3F8F3A))
     "Hadiah" -> CatStyle(Icons.Filled.CardGiftcard, Color(0xFFE8559A))
+    "Transfer" -> CatStyle(Icons.Filled.SwapHoriz, Color(0xFF3B6FE0))
     else -> CatStyle(Icons.Filled.Category, Color(0xFF7D8B84))
 }
 
@@ -88,5 +104,59 @@ fun ZigZagEdge(color: Color, top: Boolean, modifier: Modifier = Modifier) {
         }
         path.close()
         drawPath(path, color)
+    }
+}
+
+fun walletKindIcon(kind: WalletKind): ImageVector = when (kind) {
+    WalletKind.TUNAI -> Icons.Filled.Payments
+    WalletKind.BANK -> Icons.Filled.AccountBalance
+    WalletKind.EWALLET -> Icons.Filled.Smartphone
+}
+
+fun Wallet.uiColor() = Color(color)
+
+/** Inisial dompet di dalam kotak berwarna khas dompet. */
+@Composable
+fun WalletBadge(wallet: Wallet?, size: Dp = 36.dp) {
+    val c = wallet?.uiColor() ?: Color(0xFF7D8B84)
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(c),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(walletKindIcon(wallet?.kind ?: WalletKind.TUNAI), null, tint = Color.White, modifier = Modifier.size(size * 0.55f))
+    }
+}
+
+/** Baris pilihan dompet yang bisa digeser. */
+@Composable
+fun WalletPicker(
+    wallets: List<Wallet>,
+    selectedId: Long,
+    balances: Map<Long, Long>,
+    onSelect: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    excludeId: Long? = null,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
+) {
+    LazyRow(modifier, contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(wallets.filter { it.id != excludeId }, key = { it.id }) { w ->
+            val sel = w.id == selectedId
+            val c = w.uiColor()
+            Row(
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .background(if (sel) c.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .border(2.dp, if (sel) c else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                    .clickable { onSelect(w.id) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WalletBadge(w, 32.dp)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(w.name, style = MaterialTheme.typography.labelLarge, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold)
+                    Text(rupiah(balances[w.id] ?: 0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
