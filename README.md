@@ -34,7 +34,7 @@ Klik link di atas dari HP Android, buka file yang terunduh, lalu install
 
 **Opsi B — GitHub Actions (tanpa install apa pun)**
 1. Workflow `Build APK` jalan otomatis. Buka tab *Actions* → run terakhir → unduh artefak `CatatUang-apk`.
-2. Pindahkan `app-debug.apk` ke HP dan install (izinkan "install dari sumber tidak dikenal").
+2. Pindahkan `CatatUang.apk` ke HP dan install (izinkan "install dari sumber tidak dikenal").
 
 ## Struktur kode
 | File | Isi |
