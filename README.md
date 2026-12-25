@@ -21,9 +21,10 @@ tercatat otomatis.
 
 ## Cara mendapatkan APK
 
-**Paling mudah:** unduh `CatatUang.apk` dari halaman
-[Releases](https://github.com/Tama-G0/Aplikasi-Keuangan/releases/latest), pindahkan ke HP lalu install
-(izinkan "install dari sumber tidak dikenal").
+### [⬇️ Unduh CatatUang.apk](https://github.com/Tama-G0/Aplikasi-Keuangan/releases/latest/download/CatatUang.apk)
+
+Klik link di atas dari HP Android, buka file yang terunduh, lalu install
+(izinkan "install dari sumber tidak dikenal" bila diminta).
 
 **Opsi A — Android Studio (di komputer)**
 1. Install [Android Studio](https://developer.android.com/studio).
